@@ -1,0 +1,377 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "Shortlink API",
+        "description": "URL shortener API built with Colibri",
+        "version": "1.0.0-alpha"
+    },
+    "servers": [
+        {
+            "url": "http://localhost:8000",
+            "description": "Local development"
+        }
+    ],
+    "paths": {
+        "/api/auth/register": {
+            "post": {
+                "tags": ["Auth"],
+                "summary": "Create an account",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["name", "email", "password"],
+                                "properties": {
+                                    "name": { "type": "string", "example": "Alice" },
+                                    "email": { "type": "string", "format": "email", "example": "alice@test.com" },
+                                    "password": { "type": "string", "minLength": 8, "example": "secret123" }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "User created and logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "user": { "$ref": "#/components/schemas/User" }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": { "$ref": "#/components/responses/ValidationError" }
+                }
+            }
+        },
+        "/api/auth/login": {
+            "post": {
+                "tags": ["Auth"],
+                "summary": "Login",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["email", "password"],
+                                "properties": {
+                                    "email": { "type": "string", "format": "email", "example": "alice@test.com" },
+                                    "password": { "type": "string", "example": "secret123" }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "user": { "$ref": "#/components/schemas/User" }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "422": { "$ref": "#/components/responses/ValidationError" }
+                }
+            }
+        },
+        "/api/auth/logout": {
+            "post": {
+                "tags": ["Auth"],
+                "summary": "Logout",
+                "responses": {
+                    "200": {
+                        "description": "Logged out",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": { "type": "string", "example": "Logged out." }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/me": {
+            "get": {
+                "tags": ["Auth"],
+                "summary": "Get current user",
+                "responses": {
+                    "200": {
+                        "description": "Current user",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/User" }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" }
+                }
+            }
+        },
+        "/api/links": {
+            "get": {
+                "tags": ["Links"],
+                "summary": "List your links",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": { "type": "integer", "default": 1 }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated list of links",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": { "$ref": "#/components/schemas/Link" }
+                                        },
+                                        "page": { "type": "integer" },
+                                        "total": { "type": "integer" },
+                                        "last_page": { "type": "integer" }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" }
+                }
+            },
+            "post": {
+                "tags": ["Links"],
+                "summary": "Create a short link",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["url"],
+                                "properties": {
+                                    "url": { "type": "string", "format": "uri", "example": "https://github.com/colibri-php/colibri" },
+                                    "slug": { "type": "string", "example": "colibri", "description": "Optional. Auto-generated if omitted." }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Link created",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Link" }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "409": {
+                        "description": "Slug already taken",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    },
+                    "422": { "$ref": "#/components/responses/ValidationError" }
+                }
+            }
+        },
+        "/api/links/{slug}": {
+            "get": {
+                "tags": ["Links"],
+                "summary": "Get link details",
+                "parameters": [
+                    { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Link details",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Link" }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "404": { "$ref": "#/components/responses/NotFound" }
+                }
+            },
+            "put": {
+                "tags": ["Links"],
+                "summary": "Update a link",
+                "parameters": [
+                    { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "url": { "type": "string", "format": "uri" },
+                                    "slug": { "type": "string" }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Link updated",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Link" }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "404": { "$ref": "#/components/responses/NotFound" },
+                    "409": {
+                        "description": "Slug already taken",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/Error" }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": ["Links"],
+                "summary": "Delete a link",
+                "parameters": [
+                    { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Link deleted",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": { "type": "string", "example": "Deleted." }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "404": { "$ref": "#/components/responses/NotFound" }
+                }
+            }
+        },
+        "/s/{slug}": {
+            "get": {
+                "tags": ["Redirect"],
+                "summary": "Redirect to original URL",
+                "description": "Redirects to the original URL and increments the click counter.",
+                "parameters": [
+                    { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }
+                ],
+                "responses": {
+                    "301": { "description": "Redirect to original URL" },
+                    "404": { "description": "Slug not found" }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "User": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "integer", "example": 1 },
+                    "name": { "type": "string", "example": "Alice" },
+                    "email": { "type": "string", "example": "alice@test.com" },
+                    "role": { "type": "string", "example": "user" }
+                }
+            },
+            "Link": {
+                "type": "object",
+                "properties": {
+                    "id": { "type": "integer", "example": 1 },
+                    "user_id": { "type": "integer", "example": 1 },
+                    "url": { "type": "string", "example": "https://github.com/colibri-php/colibri" },
+                    "slug": { "type": "string", "example": "colibri" },
+                    "clicks": { "type": "integer", "example": 42 },
+                    "created_at": { "type": "string", "example": "2026-04-03 12:00:00" }
+                }
+            },
+            "Error": {
+                "type": "object",
+                "properties": {
+                    "error": { "type": "string" }
+                }
+            }
+        },
+        "responses": {
+            "Unauthorized": {
+                "description": "Not authenticated",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "error": { "type": "string", "example": "Unauthorized." }
+                            }
+                        }
+                    }
+                }
+            },
+            "NotFound": {
+                "description": "Resource not found",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "error": { "type": "string", "example": "Not found." }
+                            }
+                        }
+                    }
+                }
+            },
+            "ValidationError": {
+                "description": "Validation failed",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "errors": {
+                                    "type": "object",
+                                    "example": { "email": ["Email is required"] }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
